@@ -1,0 +1,104 @@
+(()=>{
+      'use strict';
+      const STORAGE_KEY='subscriber-register-v1';
+      const NAME_KEY='subscriber-register-name-v1';
+      const types=['تفعيل نقد - FTTH','تفعيل نقد - Wireless','واصل دين','تفعيل دين'];
+      const rowsEl=document.getElementById('subscriberRows');
+      const emptyEl=document.getElementById('emptyState');
+      const startDelete=document.getElementById('deleteStartBtn');
+      const pageSizeSelect=document.getElementById('pageSize');
+      let subscribers=load();
+      let pageSize=Number(pageSizeSelect.value)||8;
+      let currentPage=0;
+      let printingAllRows=false;
+      let pageBeforePrint=0;
+      let titleBeforePrint=document.title;
+      let countdownTimer=null;
+      let toastTimer=null;
+      function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+      function load(){try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&typeof x==='object').map(x=>{const oldDate=String(x.date||'');const date=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(oldDate)?oldDate:/^\d{4}-\d{2}-\d{2}$/.test(oldDate)?`${oldDate}T00:00`:todayISO();const oldType=x.type==='Wireless'?types[1]:x.type==='وصل دين'?'واصل دين':x.type==='واصل دين'?types[2]:x.type==='تفعيل دين'?'تفعيل دين':x.type==='FTTH'?types[0]:x.type;return{name:String(x.name||''),date,type:types.includes(oldType)?oldType:types[0]}}):[]}catch{return []}}
+      function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(subscribers))}catch{showToast('تعذر الحفظ في هذا المتصفح')}}
+      function showToast(message){const toast=document.getElementById('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2300)}
+      function formatDate(value){const [date,time='00:00']=value.split('T');const [rawHour,minute='00']=time.split(':');const h=Number(rawHour);const hour=String((h%12)||12).padStart(2,'0');return `${date}  -  ${hour}:${minute} ${h>=12?'PM':'AM'}`}
+      function formatReportDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+      function getPdfFileName(){return `${formatReportDate()}.pdf`}
+      function icon(name){return name==='calendar'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>'}
+      function render(){const pageCount=Math.max(1,Math.ceil(subscribers.length/pageSize));currentPage=Math.min(currentPage,pageCount-1);const firstIndex=printingAllRows?0:currentPage*pageSize;const visibleSubscribers=printingAllRows?subscribers:subscribers.slice(firstIndex,firstIndex+pageSize);rowsEl.replaceChildren();emptyEl.hidden=subscribers.length>0;visibleSubscribers.forEach((person,visibleIndex)=>{const index=firstIndex+visibleIndex;const tr=document.createElement('tr');
+        const num=document.createElement('td');num.className='number';num.textContent=String(index+1).padStart(2,'0');tr.append(num);
+        const nameCell=document.createElement('td');const name=document.createElement('input');name.className='name-input';name.type='text';name.autocomplete='off';name.placeholder='اكتب الاسم الثلاثي';name.setAttribute('aria-label',`اسم المشترك ${index+1}`);name.value=person.name;name.addEventListener('input',()=>{subscribers[index].name=name.value;save()});nameCell.append(name);tr.append(nameCell);
+        const dateCell=document.createElement('td');const pill=document.createElement('span');pill.className='date-pill';pill.innerHTML=icon('calendar');const date=document.createElement('span');date.textContent=formatDate(person.date);pill.append(date);dateCell.append(pill);tr.append(dateCell);
+        const typeCell=document.createElement('td');const select=document.createElement('select');select.className='type-select';select.setAttribute('aria-label',`نوع اشتراك المشترك ${index+1}`);types.forEach(t=>{const option=document.createElement('option');option.value=t;option.textContent=t;select.append(option)});select.value=person.type;select.addEventListener('change',()=>{subscribers[index].type=select.value;save();updateSummary()});typeCell.append(select);tr.append(typeCell);
+        const action=document.createElement('td');action.className='row-action';const remove=document.createElement('button');remove.type='button';remove.className='row-delete';remove.title='حذف هذا المشترك';remove.setAttribute('aria-label',`حذف المشترك ${index+1}`);remove.innerHTML=icon('trash');remove.addEventListener('click',()=>openDeleteConfirmation(index));action.append(remove);tr.append(action);rowsEl.append(tr)
+      });document.getElementById('pageRange').textContent=subscribers.length?`عرض ${firstIndex+1}-${Math.min(firstIndex+visibleSubscribers.length,subscribers.length)} من ${subscribers.length}`:'لا توجد سجلات';document.getElementById('pageCount').textContent=`${currentPage+1} / ${pageCount}`;document.getElementById('prevPage').disabled=currentPage===0;document.getElementById('nextPage').disabled=currentPage>=pageCount-1;updateSummary()}
+      function updateSummary(){document.getElementById('totalCount').textContent=subscribers.length.toLocaleString('en-US');document.getElementById('ftthCount').textContent=subscribers.filter(x=>x.type==='تفعيل نقد - FTTH').length.toLocaleString('en-US');document.getElementById('wirelessCount').textContent=subscribers.filter(x=>x.type==='تفعيل نقد - Wireless').length.toLocaleString('en-US');document.getElementById('connectedDebtCount').textContent=subscribers.filter(x=>x.type==='واصل دين').length.toLocaleString('en-US');document.getElementById('activationDebtCount').textContent=subscribers.filter(x=>x.type==='تفعيل دين').length.toLocaleString('en-US')}
+      function addSubscriber(){cancelDelete();subscribers.push({name:'',date:todayISO(),type:types[0]});currentPage=Math.floor((subscribers.length-1)/pageSize);save();render();const inputs=rowsEl.querySelectorAll('.name-input');inputs[inputs.length-1]?.focus();showToast('تمت إضافة مشترك جديد')}
+      const deleteModal=document.getElementById('deleteModal');
+      const deleteInput=document.getElementById('deleteCodeInput');
+      let currentDeleteCode='';
+      let currentDeleteIndex=null;
+      function cancelDelete(){if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null}startDelete.className='btn btn-danger';startDelete.innerHTML=`${icon('trash')}<span>حذف الجدول</span>`;startDelete.onclick=startCountdown}
+      function openDeleteConfirmation(rowIndex=null){currentDeleteIndex=Number.isInteger(rowIndex)?rowIndex:null;currentDeleteCode=String(Math.floor(100+Math.random()*900));document.getElementById('deleteChallenge').textContent=currentDeleteCode;document.getElementById('deleteModalTitle').textContent=currentDeleteIndex===null?'تأكيد حذف السجل':'تأكيد حذف المشترك';document.getElementById('deleteModalDescription').textContent=currentDeleteIndex===null?'أدخل الأرقام الثلاثة الظاهرة أدناه لتأكيد حذف جميع المشتركين نهائياً.':'أدخل الأرقام الثلاثة الظاهرة أدناه لتأكيد حذف هذا المشترك.';document.getElementById('deleteConfirm').textContent=currentDeleteIndex===null?'حذف السجل':'حذف الصف';deleteInput.value='';document.getElementById('deleteConfirm').disabled=true;deleteModal.hidden=false;deleteInput.focus();startDelete.innerHTML=`${icon('trash')}<span>حذف الجدول</span>`;startDelete.onclick=()=>openDeleteConfirmation()}
+      function closeDeleteConfirmation(){deleteModal.hidden=true;currentDeleteCode='';currentDeleteIndex=null;deleteInput.value='';document.getElementById('deleteModalTitle').textContent='تأكيد حذف السجل';document.getElementById('deleteModalDescription').textContent='أدخل الأرقام الثلاثة الظاهرة أدناه لتأكيد حذف جميع المشتركين نهائياً.';document.getElementById('deleteConfirm').textContent='حذف السجل'}
+      function deleteOne(){if(!Number.isInteger(currentDeleteIndex))return;subscribers.splice(currentDeleteIndex,1);save();closeDeleteConfirmation();render();showToast('تم حذف المشترك')}
+      function startCountdown(){if(subscribers.length===0){showToast('الجدول فارغ بالفعل');return}let seconds=15;startDelete.disabled=true;startDelete.className='btn btn-quiet';startDelete.innerHTML=`<span>يمكن الحذف بعد ${seconds} ثانية</span>`;countdownTimer=setInterval(()=>{seconds--;if(seconds>0){startDelete.innerHTML=`<span>يمكن الحذف بعد ${seconds} ثانية</span>`;return}clearInterval(countdownTimer);countdownTimer=null;startDelete.disabled=false;startDelete.className='btn btn-danger';startDelete.innerHTML=`${icon('trash')}<span>حذف الجدول</span>`;startDelete.onclick=openDeleteConfirmation},1000)}
+      function deleteAll(){subscribers=[];save();render();closeDeleteConfirmation();cancelDelete();showToast('تم حذف جميع بيانات الجدول')}
+      function buildPdfPage(pageRows,startIndex,liveName){
+        const root=document.createElement('div');root.id=`pdf-export-stage-${startIndex}`;root.dir='rtl';root.className='pdf-export-page';
+        root.style.cssText='position:fixed;left:0;top:0;z-index:-1;width:794px;height:1123px;overflow:hidden;padding:54px;background:#fff;color:#172b4d;box-sizing:border-box;direction:rtl;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",Arial,sans-serif;letter-spacing:0;opacity:0;pointer-events:none';
+        const header=document.createElement('div');header.dir='ltr';header.style.cssText='width:100%;height:116px;display:flex;align-items:flex-start;justify-content:space-between;gap:28px;border-bottom:1px solid #d9dfe7;padding:0 0 18px;box-sizing:border-box;direction:ltr';
+        const identity=document.createElement('div');identity.dir='rtl';identity.style.cssText='width:330px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:right';
+        const makeMetaRow=(labelText,value)=>{const row=document.createElement('div');row.dir='rtl';row.style.cssText='display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:12px;direction:rtl;font-size:14px;line-height:1.4;color:#111';const label=document.createElement('span');label.textContent=labelText;label.style.cssText='color:#718198;text-align:right;white-space:nowrap';value.style.cssText='min-width:0;margin:0;padding:0;border:0;background:transparent;color:#243854;font-size:15px;font-weight:700;text-align:right;overflow-wrap:anywhere';row.append(label,value);return row};
+        const name=document.createElement('strong');name.textContent=liveName||'—';const nameRow=makeMetaRow('الاسم:',name);
+        const date=document.createElement('time');date.dir='ltr';date.textContent=formatReportDate();date.style.direction='ltr';date.style.unicodeBidi='embed';date.style.fontVariantNumeric='lining-nums';const dateRow=makeMetaRow('التاريخ:',date);date.style.textAlign='right';identity.append(nameRow,dateRow);
+        const titleBlock=document.createElement('div');titleBlock.dir='rtl';titleBlock.style.cssText='display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding-top:4px;text-align:right';
+        const eyebrow=document.createElement('span');eyebrow.textContent='إدارة الاشتراكات';eyebrow.style.cssText='font-size:14px;color:#718198';
+        const title=document.createElement('strong');title.textContent='سجل التفعيلات';title.style.cssText='font-size:26px;line-height:1.4;color:#111';titleBlock.append(eyebrow,title);header.append(identity,titleBlock);root.append(header);
+        const section=document.createElement('h2');section.dir='rtl';section.textContent='قائمة المشتركين';section.style.cssText='margin:20px 0 12px;font-size:18px;line-height:1.5;font-weight:700;color:#172b4d;text-align:right';root.append(section);
+        const table=document.createElement('table');table.dir='rtl';table.style.cssText='width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:0 auto;color:#111;font-size:14px;line-height:1.5';
+        const colgroup=document.createElement('colgroup');['7%','34%','31%','28%'].forEach(width=>{const col=document.createElement('col');col.style.width=width;colgroup.append(col)});table.append(colgroup);
+        const thead=document.createElement('thead');const headerRow=document.createElement('tr');['#','اسم المشترك الثلاثي','التاريخ و الوقت','نوع الاشتراك'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:10px 9px;border-top:1px solid #aeb8c7;border-bottom:1px solid #aeb8c7;background:#f0f3f8;color:#304567;text-align:right;font-size:13px;font-weight:700;box-sizing:border-box';headerRow.append(th)});thead.append(headerRow);table.append(thead);
+        const tbody=document.createElement('tbody');pageRows.forEach((person,index)=>{const row=document.createElement('tr');if(index%2===1)row.style.background='#f9fbfe';const values=[String(startIndex+index+1).padStart(2,'0'),person.name,formatDate(person.date),person.type];values.forEach((value,columnIndex)=>{const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:8px 9px;border-bottom:1px solid #d5dde8;vertical-align:middle;color:#172b4d;overflow-wrap:anywhere;text-align:right;font-size:12.5px;line-height:1.45;box-sizing:border-box';if(columnIndex===0){td.dir='ltr';td.style.direction='ltr';td.style.unicodeBidi='embed';td.style.fontVariantNumeric='lining-nums'}if(columnIndex===2){td.dir='ltr';td.style.direction='ltr';td.style.unicodeBidi='embed';td.style.whiteSpace='nowrap';td.style.fontVariantNumeric='lining-nums'}row.append(td)});tbody.append(row)});table.append(tbody);root.append(table);
+        const footer=document.createElement('div');footer.style.cssText='position:absolute;bottom:27px;left:54px;right:54px;display:flex;justify-content:space-between;padding-top:9px;border-top:1px solid #e5e9ef;color:#8592a5;font-size:11px';const label=document.createElement('span');label.textContent='سجل التفعيلات';const page=document.createElement('span');page.dir='ltr';page.textContent=`${startIndex+1} - ${startIndex+pageRows.length}`;footer.append(label,page);root.append(footer);return root
+      }
+      async function createPdf(){
+        if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error('pdf-libraries-unavailable');
+        const liveName=document.getElementById('accountName').value.trim();const pageSize=20;const pageCount=Math.ceil(subscribers.length/pageSize);const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+        if(document.fonts?.load)await document.fonts.load('14px "IBM Plex Sans Arabic"');if(document.fonts?.ready)await document.fonts.ready;
+        for(let page=0;page<pageCount;page++){
+          const startIndex=page*pageSize;const root=buildPdfPage(subscribers.slice(startIndex,startIndex+pageSize),startIndex,liveName);document.body.append(root);
+          try{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const canvas=await window.html2canvas(root,{scale:2.5,width:794,height:1123,windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0,useCORS:true,backgroundColor:'#fff',logging:false,onclone:clonedDocument=>{const clonedRoot=clonedDocument.getElementById(root.id);if(clonedRoot){clonedRoot.style.opacity='1';clonedRoot.style.pointerEvents='auto'}}});if(page>0)pdf.addPage();pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297,undefined,'FAST')}finally{root.remove()}
+        }
+        return {pdf,blob:pdf.output('blob'),liveName,fileName:getPdfFileName(liveName)}
+      }
+      function downloadPdf(blob,fileName){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=fileName;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+      function savePdf(){updatePrintHeader();window.print()}
+      async function sharePdf(){
+        if(!subscribers.length){showToast('أضف مشتركاً واحداً على الأقل قبل المشاركة');return}
+        try{
+          const {blob,fileName}=await createPdf();const file=new File([blob],fileName,{type:'application/pdf'});
+          if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})){
+            try{await navigator.share({files:[file]});showToast('اختر واتساب لإرسال ملف PDF');return}
+            catch(error){if(error?.name==='AbortError')return;console.warn('Native file sharing unavailable; falling back to download.',error)}
+          }
+          downloadPdf(blob,fileName);const whatsappOpened=window.open('https://wa.me/','_blank','noopener');showToast(whatsappOpened?'تم تنزيل الملف وفتح واتساب لإرفاقه':'تم تنزيل الملف؛ أرفقه في واتساب')
+        }catch(error){console.error(error);showToast('تعذر إنشاء PDF؛ تحقق من اتصال الإنترنت ثم أعد المحاولة')}
+      }
+      deleteInput.addEventListener('input',()=>{deleteInput.value=deleteInput.value.replace(/\D/g,'').slice(0,3);document.getElementById('deleteConfirm').disabled=deleteInput.value!==currentDeleteCode});
+      document.getElementById('deleteCancel').addEventListener('click',closeDeleteConfirmation);
+      document.getElementById('deleteConfirm').addEventListener('click',()=>{if(deleteInput.value!==currentDeleteCode)return;if(currentDeleteIndex===null)deleteAll();else deleteOne()});
+      document.getElementById('prevPage').addEventListener('click',()=>{if(currentPage>0){currentPage--;render()}});
+      document.getElementById('nextPage').addEventListener('click',()=>{if((currentPage+1)*pageSize<subscribers.length){currentPage++;render()}});
+      pageSizeSelect.addEventListener('change',()=>{pageSize=Number(pageSizeSelect.value)||8;currentPage=0;render()});
+      document.getElementById('addBtn').addEventListener('click',addSubscriber);
+      document.getElementById('exportBtn').addEventListener('click',savePdf);
+      document.getElementById('shareBtn').addEventListener('click',sharePdf);
+      const accountNameInput=document.getElementById('accountName');
+      function updatePrintHeader(){const value=accountNameInput.value.trim()||'—';document.getElementById('printAccountName').textContent=value;document.getElementById('printReportDate').textContent=formatReportDate();document.getElementById('reportDateValue').textContent=formatReportDate()}
+      try{const savedName=localStorage.getItem(NAME_KEY)||'';accountNameInput.value=!savedName||savedName==='مصطفى'?'مصطفى عبدالرحمن':savedName;if(accountNameInput.value!==savedName)localStorage.setItem(NAME_KEY,accountNameInput.value)}catch{accountNameInput.value='مصطفى عبدالرحمن'}
+      accountNameInput.addEventListener('input',()=>{updatePrintHeader();try{localStorage.setItem(NAME_KEY,accountNameInput.value.trim())}catch{showToast('تعذر حفظ الاسم في هذا المتصفح')}});
+      updatePrintHeader();
+      window.addEventListener('beforeprint',()=>{pageBeforePrint=currentPage;titleBeforePrint=document.title;document.title=getPdfFileName(accountNameInput.value).replace(/\.pdf$/i,'');printingAllRows=true;currentPage=0;updatePrintHeader();render()});
+      window.addEventListener('afterprint',()=>{printingAllRows=false;currentPage=pageBeforePrint;document.title=titleBeforePrint;render()});
+      startDelete.onclick=startCountdown;
+      render();
+    })();
