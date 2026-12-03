@@ -71,17 +71,20 @@
         return {pdf,blob:pdf.output('blob'),liveName,fileName:getPdfFileName(liveName)}
       }
       function downloadPdf(blob,fileName){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=fileName;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+      function setShareLoading(isLoading){const overlay=document.getElementById('shareLoading');const button=document.getElementById('shareBtn');overlay.hidden=!isLoading;button.disabled=isLoading;button.classList.toggle('is-loading',isLoading);button.setAttribute('aria-busy',String(isLoading))}
       function savePdf(){updatePrintHeader();window.print()}
       async function sharePdf(){
         if(!subscribers.length){showToast('أضف مشتركاً واحداً على الأقل قبل المشاركة');return}
+        const shareButton=document.getElementById('shareBtn');if(shareButton.disabled)return;setShareLoading(true);
         try{
-          const {blob,fileName}=await createPdf();const file=new File([blob],fileName,{type:'application/pdf'});
+          const {blob,fileName}=await createPdf();setShareLoading(false);const file=new File([blob],fileName,{type:'application/pdf'});
           if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})){
             try{await navigator.share({files:[file]});showToast('اختر واتساب لإرسال ملف PDF');return}
             catch(error){if(error?.name==='AbortError')return;console.warn('Native file sharing unavailable; falling back to download.',error)}
           }
           downloadPdf(blob,fileName);const whatsappOpened=window.open('https://wa.me/','_blank','noopener');showToast(whatsappOpened?'تم تنزيل الملف وفتح واتساب لإرفاقه':'تم تنزيل الملف؛ أرفقه في واتساب')
         }catch(error){console.error(error);showToast('تعذر إنشاء PDF؛ تحقق من اتصال الإنترنت ثم أعد المحاولة')}
+        finally{setShareLoading(false)}
       }
       deleteInput.addEventListener('input',()=>{deleteInput.value=deleteInput.value.replace(/\D/g,'').slice(0,3);document.getElementById('deleteConfirm').disabled=deleteInput.value!==currentDeleteCode});
       document.getElementById('deleteCancel').addEventListener('click',closeDeleteConfirmation);
