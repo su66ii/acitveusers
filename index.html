@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>سجل المشتركين</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <div class="brand-title"><p class="eyebrow">إدارة الاشتراكات</p><h1>سجل التفعيلات</h1></div>
+        <div class="brand-details"><label class="account-name" for="accountName"><span>الاسم</span><input id="accountName" type="text" maxlength="80" autocomplete="organization" placeholder="أدخل الاسم" aria-label="الاسم الذي يظهر في PDF"></label><div class="report-date"><strong>التاريخ:</strong><time id="reportDateValue"></time></div></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-soft" id="prepareFileBtn" type="button" title="تجهيز ملف PDF للطباعة أو المشاركة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M5 15v5h14v-5"/></svg><span>تجهيز الملف</span></button>
+        <button class="btn btn-soft" id="printFileBtn" type="button" title="فتح ملف PDF للطباعة" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5h-2"/><path d="M6 14h12v8H6z"/></svg><span>طباعة الملف</span></button>
+        <button class="btn btn-soft" id="shareBtn" type="button" title="مشاركة ملف PDF عبر قائمة المشاركة الخاصة بالنظام" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.3"/></svg><span>مشاركة الملف</span></button>
+        <button class="btn btn-primary" id="addBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>إضافة مشترك</span></button>
+        <button class="btn btn-danger" id="deleteStartBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg><span>حذف الجدول</span></button>
+      </div>
+    </header>
+    <div class="print-report-header" id="printReportHeader" aria-label="بيانات التقرير">
+      <div class="print-meta">
+        <div class="print-meta-row"><span>الاسم:</span><strong id="printAccountName">—</strong></div>
+        <div class="print-meta-row"><span>التاريخ:</span><time id="printReportDate" dir="ltr"></time></div>
+      </div>
+      <div class="print-title"><span>إدارة الاشتراكات</span><h1>سجل التفعيلات</h1></div>
+    </div>
+    <div class="print-pages" id="printPages" hidden></div>
+    <section class="summary" aria-label="ملخص الاشتراكات">
+      <div class="stat"><div><div class="stat-label">إجمالي المشتركين</div><div class="stat-value" id="totalCount">0</div></div><div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div></div>
+      <div class="stat"><div><div class="stat-label">اشتراكات FTTH</div><div class="stat-value" id="ftthCount">0</div></div><div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a14 14 0 0 1 20 0M5 12a10 10 0 0 1 14 0m-11 3.5a5 5 0 0 1 8 0M12 19h.01"/></svg></div></div>
+      <div class="stat"><div><div class="stat-label">اشتراكات Wireless</div><div class="stat-value" id="wirelessCount">0</div></div><div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21h14M12 17V3m0 0L8 7m4-4 4 4M7 12h10m-8 5h6"/></svg></div></div>
+      <div class="stat"><div><div class="stat-label">واصل دين</div><div class="stat-value" id="connectedDebtCount">0</div></div><div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H20v14H5.5A2.5 2.5 0 0 1 3 16.5z"/><path d="M3 8h14a3 3 0 0 1 0 6H3m13-3h.01"/></svg></div></div>
+      <div class="stat"><div><div class="stat-label">تفعيل دين</div><div class="stat-value" id="activationDebtCount">0</div></div><div class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10m3-7.5c-.5-1-1.5-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 2 3 2 3 .8 3 2-1.3 2-3 2c-1.5 0-2.5-.5-3-1.5"/></svg></div></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><div><h2 class="panel-title">قائمة المشتركين</h2><p class="panel-note">تُحفظ التغييرات تلقائياً على هذا الجهاز</p></div><button class="btn btn-quiet sort-button" id="sortBtn" type="button" title="ترتيب حسب الأكثر اشتراكاً" aria-label="ترتيب الصفوف حسب عدد نوع الاشتراك"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/><path d="m17 9 3 3-3 3"/></svg><span>ترتيب</span></button></div>
+      <div class="table-wrap"><table aria-label="جدول المشتركين"><thead><tr><th scope="col">#&#x20;</th><th scope="col">اسم المشترك الثلاثي</th><th scope="col">التاريخ و الوقت</th><th scope="col">نوع الدفع</th><th scope="col">نوع الاشتراك</th><th scope="col" class="action-heading">إجراء</th></tr></thead><tbody id="subscriberRows"></tbody></table><div class="empty" id="emptyState"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m3-3h-6"/></svg></div><strong>لا يوجد مشتركون حتى الآن</strong><p>ابدأ بإضافة أول مشترك إلى القائمة</p></div></div>
+      <div class="table-nav" id="tableNav" aria-label="التنقل بين صفحات الجدول"><label class="page-size-control" for="pageSize">عدد الصفوف<select id="pageSize"><option value="8" selected>8</option><option value="10">10</option></select></label><span class="page-range" id="pageRange">لا توجد سجلات</span><div class="page-buttons"><button class="btn btn-quiet" id="prevPage" type="button" disabled>السابق</button><span class="page-count" id="pageCount">1 / 1</span><button class="btn btn-quiet" id="nextPage" type="button" disabled>التالي</button></div></div>
+      <div class="panel-foot"><span class="save-state"><i class="save-dot"></i>الحفظ التلقائي مفعّل</span><span>بياناتك محفوظة محلياً على هذا الجهاز</span></div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="deleteModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+      <h2 id="deleteModalTitle">تأكيد حذف السجل</h2><p id="deleteModalDescription">أدخل الأرقام الثلاثة الظاهرة أدناه لتأكيد حذف جميع المشتركين نهائياً.</p>
+      <div class="challenge" id="deleteChallenge" aria-label="رمز التأكيد"></div>
+      <input class="modal-input" id="deleteCodeInput" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="•••" aria-label="اكتب رمز التأكيد">
+      <div class="modal-actions"><button class="btn btn-quiet" id="deleteCancel" type="button">إلغاء</button><button class="btn btn-danger" id="deleteConfirm" type="button" disabled>حذف السجل</button></div>
+    </section>
+  </div>
+  <div class="share-loading" id="shareLoading" hidden role="status" aria-live="polite" aria-modal="true">
+    <div class="share-loading-card">
+      <span class="share-spinner" aria-hidden="true"></span>
+      <strong>جارٍ تجهيز ملف PDF</strong>
+      <span class="share-loading-note">يرجى الانتظار قليلاً</span>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
