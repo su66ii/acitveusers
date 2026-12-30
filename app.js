@@ -64,21 +64,43 @@
         const name=document.createElement('strong');name.textContent=liveName||'—';const nameRow=makeMetaRow('الاسم:',name);name.style.fontSize='18px';name.style.fontWeight='800';name.style.color='#000';
         const date=document.createElement('time');date.dir='ltr';date.textContent=formatReportDate();date.style.direction='ltr';date.style.unicodeBidi='embed';date.style.fontVariantNumeric='lining-nums';const dateRow=makeMetaRow('التاريخ:',date);date.style.textAlign='right';identity.append(nameRow,dateRow);
         const titleBlock=document.createElement('div');titleBlock.dir='rtl';titleBlock.style.cssText='display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding-top:4px;text-align:right';
-        const eyebrow=document.createElement('span');eyebrow.textContent='إدارة الاشتراكات';eyebrow.style.cssText='font-size:14px;color:#718198';
-        const title=document.createElement('strong');title.textContent='سجل التفعيلات';title.style.cssText='font-size:26px;line-height:1.4;color:#111';titleBlock.append(eyebrow,title);header.append(identity,titleBlock);root.append(header);
+        const eyebrow=document.createElement('span');eyebrow.textContent='إدارة الاشتراكات';eyebrow.style.cssText='font-size:26px;color:#000;font-weight:700';
+        const title=document.createElement('strong');title.textContent='سجل التفعيلات';title.style.cssText='font-size:14px;line-height:1.4;color:#111';titleBlock.append(eyebrow,title);header.append(identity,titleBlock);root.append(header);
         const section=document.createElement('h2');section.dir='rtl';section.textContent='قائمة المشتركين';section.style.cssText='margin:20px 0 12px;font-size:18px;line-height:1.5;font-weight:700;color:#12233d;text-align:right';root.append(section);
         const table=document.createElement('table');table.dir='rtl';table.style.cssText='width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:0 auto;color:#111;font-size:14px;line-height:1.5';
         const colgroup=document.createElement('colgroup');['6%','24%','24%','13%','17%','16%'].forEach(width=>{const col=document.createElement('col');col.style.width=width;colgroup.append(col)});table.append(colgroup);
         const thead=document.createElement('thead');const headerRow=document.createElement('tr');['#','اسم المشترك الثلاثي','التاريخ و الوقت','نوع الدفع','نوع الاشتراك','حالة الاشتراك'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='padding:10px 9px;border-top:1px solid #9eacc0;border-bottom:1px solid #9eacc0;background:#e9eef7;color:#203858;text-align:right;font-size:12px;font-weight:700;box-sizing:border-box';headerRow.append(th)});thead.append(headerRow);table.append(thead);
         const tbody=document.createElement('tbody');pageRows.forEach((person,index)=>{const row=document.createElement('tr');row.style.animation='none';row.style.opacity='1';if(index%2===1)row.style.background='#f1f5fb';const values=[String(startIndex+index+1).padStart(2,'0'),person.name,formatDate(person.date),person.type==='تفعيل دين'?'':person.paymentType||paymentTypes[0],person.type,person.subscriptionStatus||'فعال'];values.forEach((value,columnIndex)=>{const td=document.createElement('td');const noPayment=columnIndex===3&&person.type==='تفعيل دين';if(noPayment){const line=document.createElement('span');line.className='pdf-payment-na';line.setAttribute('role','img');line.setAttribute('aria-label','لا يوجد نوع دفع');td.append(line)}else{td.textContent=value}td.style.cssText='padding:9px 9px;border-bottom:1px solid #c2ccda;vertical-align:middle;color:#12233d;overflow-wrap:anywhere;text-align:right;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",Arial,sans-serif;font-size:12px;line-height:1.45;box-sizing:border-box';if(columnIndex===1){td.style.color='#000';td.style.fontWeight='600';td.style.fontFamily='"IBM Plex Sans Arabic","IBM Plex Sans",Arial,sans-serif';td.style.fontSynthesis='none'}if(columnIndex===0){td.dir='ltr';td.style.direction='ltr';td.style.unicodeBidi='embed';td.style.fontVariantNumeric='lining-nums'}if(columnIndex===2){td.dir='ltr';td.style.direction='ltr';td.style.unicodeBidi='embed';td.style.whiteSpace='nowrap';td.style.fontVariantNumeric='lining-nums'}row.append(td)});tbody.append(row)});table.append(tbody);root.append(table);
-        const footer=document.createElement('div');footer.style.cssText='position:absolute;bottom:27px;left:54px;right:54px;display:flex;justify-content:space-between;padding-top:9px;border-top:1px solid #d4dce7;color:#65748b;font-size:11px';const label=document.createElement('span');label.textContent='سجل التفعيلات';const page=document.createElement('span');page.dir='ltr';page.textContent=`${startIndex+1} - ${startIndex+pageRows.length}`;footer.append(label,page);root.append(footer);return root
+        const footer=document.createElement('div');footer.className='pdf-page-footer';footer.style.cssText='position:absolute;bottom:27px;left:54px;right:54px;display:flex;justify-content:space-between;padding-top:9px;border-top:1px solid #d4dce7;color:#65748b;font-size:11px';const label=document.createElement('span');label.textContent='سجل التفعيلات';const page=document.createElement('span');page.dir='ltr';page.textContent=`${startIndex+1} - ${startIndex+pageRows.length}`;footer.append(label,page);root.append(footer);return root
+      }
+      function paginatePdfRows(rows,rowHeights,maxHeight){
+        if(!rows.length)return[];
+        const availableHeight=Math.max(1,maxHeight);const pages=[];let pageStart=0;let usedHeight=0;
+        for(let index=0;index<rows.length;index++){
+          const rowHeight=Math.max(1,rowHeights[index]||0);
+          if(index>pageStart&&usedHeight+rowHeight>availableHeight){pages.push({startIndex:pageStart,rows:rows.slice(pageStart,index)});pageStart=index;usedHeight=0}
+          usedHeight+=rowHeight
+        }
+        pages.push({startIndex:pageStart,rows:rows.slice(pageStart)});return pages
+      }
+      function measurePdfPages(liveName){
+        const measureRoot=buildPdfPage(subscribers,0,liveName);document.body.append(measureRoot);
+        try{
+          const measuredRows=Array.from(measureRoot.querySelector('tbody')?.rows||[]);const footer=measureRoot.querySelector('.pdf-page-footer');
+          if(!measuredRows.length)return[];
+          const firstRowTop=measuredRows[0].getBoundingClientRect().top;const footerTop=footer?.getBoundingClientRect().top??(1123-27);const rowHeights=measuredRows.map(row=>row.getBoundingClientRect().height);
+          return paginatePdfRows(subscribers,rowHeights,footerTop-5-firstRowTop)
+        }finally{measureRoot.remove()}
       }
       async function createPdf(){
         if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error('pdf-libraries-unavailable');
-        const liveName=document.getElementById('accountName').value.trim();const pageSize=20;const pageCount=Math.ceil(subscribers.length/pageSize);const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+        const liveName=document.getElementById('accountName').value.trim();const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
         if(document.fonts?.load)await document.fonts.load('14px "IBM Plex Sans Arabic"');if(document.fonts?.ready)await document.fonts.ready;
-        for(let page=0;page<pageCount;page++){
-          const startIndex=page*pageSize;const root=buildPdfPage(subscribers.slice(startIndex,startIndex+pageSize),startIndex,liveName);document.body.append(root);
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const pageGroups=measurePdfPages(liveName);
+        if(!pageGroups.length)pageGroups=[{startIndex:0,rows:[]}];
+        for(let page=0;page<pageGroups.length;page++){
+          const group=pageGroups[page];const root=buildPdfPage(group.rows,group.startIndex,liveName);document.body.append(root);
           try{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const canvas=await window.html2canvas(root,{scale:4,width:794,height:1123,windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0,useCORS:true,backgroundColor:'#fff',logging:false,onclone:clonedDocument=>{const clonedRoot=clonedDocument.getElementById(root.id);if(clonedRoot){clonedRoot.style.opacity='1';clonedRoot.style.pointerEvents='auto';clonedRoot.querySelectorAll('tbody tr').forEach(row=>{row.style.animation='none';row.style.opacity='1'})}}});if(page>0)pdf.addPage();pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297)}finally{root.remove()}
         }
         return {pdf,blob:pdf.output('blob'),liveName,fileName:getPdfFileName(liveName)}
@@ -122,10 +144,8 @@
         printWindow.addEventListener('load',startPrint,{once:true});printWindow.document.open();printWindow.document.write(printHtml);printWindow.document.close();setTimeout(startPrint,900);printWindow.addEventListener('afterprint',()=>printWindow.close(),{once:true})
       }
       function buildPrintPages(){
-        const pages=document.getElementById('printPages');pages.replaceChildren();const rowsPerPage=20;const totalPages=Math.max(1,Math.ceil(subscribers.length/rowsPerPage));const liveName=document.getElementById('accountName').value.trim();
-        for(let pageIndex=0;pageIndex<totalPages;pageIndex++){
-          const firstIndex=pageIndex*rowsPerPage;const pageRows=subscribers.slice(firstIndex,firstIndex+rowsPerPage);const sheet=buildPdfPage(pageRows,firstIndex,liveName);sheet.removeAttribute('id');sheet.classList.add('print-sheet');sheet.style.opacity='1';pages.append(sheet)
-        }
+        const pages=document.getElementById('printPages');pages.replaceChildren();const liveName=document.getElementById('accountName').value.trim();const pageGroups=measurePdfPages(liveName);
+        for(const group of pageGroups){const sheet=buildPdfPage(group.rows,group.startIndex,liveName);sheet.removeAttribute('id');sheet.classList.add('print-sheet');sheet.style.opacity='1';pages.append(sheet)}
         pages.hidden=false
       }
       deleteInput.addEventListener('input',()=>{deleteInput.value=deleteInput.value.replace(/\D/g,'').slice(0,3);document.getElementById('deleteConfirm').disabled=deleteInput.value!==currentDeleteCode});
@@ -152,6 +172,10 @@
       startDelete.onclick=startCountdown;
       render();
     })();
+
+
+
+
 
 
 
